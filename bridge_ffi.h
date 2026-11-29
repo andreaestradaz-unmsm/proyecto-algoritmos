@@ -167,7 +167,8 @@ BRIDGE_API int bridge_importar_biblioteca_csv(
 );
 
 /**
- * Persiste `biblioteca` directamente en disco (`ruta_archivo`). Retorna 1 si ok, 0 si fallo.
+ * Persiste `biblioteca` directamente en disco (`ruta_archivo`) con las 7
+ * columnas, incluyendo las rutas locales y portadas. Retorna 1 si ok, 0 si fallo.
  */
 BRIDGE_API int bridge_guardar_biblioteca_archivo_csv(const char* ruta_archivo, char delimitador);
 

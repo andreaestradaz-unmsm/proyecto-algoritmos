@@ -60,6 +60,22 @@ add_subdirectory("runner")
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
+# Build the native bridge with the desktop app so Dart FFI can load it from
+# the standard Flutter bundle library directory.
+set(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+add_library(eda_music_bridge SHARED
+  "${REPOSITORY_ROOT}/bridge_ffi.cpp"
+  "${REPOSITORY_ROOT}/cancion.cpp"
+  "${REPOSITORY_ROOT}/lista_simple.cpp"
+  "${REPOSITORY_ROOT}/lista_doble_circular.cpp"
+  "${REPOSITORY_ROOT}/reproduccion.cpp"
+  "${REPOSITORY_ROOT}/motor_audio.cpp"
+  "${REPOSITORY_ROOT}/extractor_metadata.cpp"
+)
+target_compile_features(eda_music_bridge PRIVATE cxx_std_17)
+target_compile_definitions(eda_music_bridge PRIVATE BRIDGE_EXPORTS)
+target_include_directories(eda_music_bridge PRIVATE "${REPOSITORY_ROOT}")
+
 # Only the install-generated bundle's copy of the executable will launch
 # correctly, since the resources must in the right relative locations. To avoid
 # people trying to run the unbundled copy, put it in a subdirectory instead of
@@ -92,6 +108,8 @@ set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+  COMPONENT Runtime)
+install(TARGETS eda_music_bridge LIBRARY DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"

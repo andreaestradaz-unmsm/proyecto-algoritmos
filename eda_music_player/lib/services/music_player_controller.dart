@@ -124,18 +124,20 @@ class MusicPlayerController extends ChangeNotifier {
     String? rutaArchivo,
     bool esArchivoLocal = false,
   }) {
-    final creada = _repository.agregarCancionABiblioteca(
-      id: id,
-      titulo: titulo,
-      artista: artista,
-      duracionSegundos: duracionSegundos,
-      genero: genero,
-      rutaArchivo: rutaArchivo,
-      esArchivoLocal: esArchivoLocal,
-      metadataExtraida: rutaArchivo != null,
-    );
-    notifyListeners();
-    return creada;
+    try {
+      return _repository.agregarCancionABiblioteca(
+        id: id,
+        titulo: titulo,
+        artista: artista,
+        duracionSegundos: duracionSegundos,
+        genero: genero,
+        rutaArchivo: rutaArchivo,
+        esArchivoLocal: esArchivoLocal,
+        metadataExtraida: rutaArchivo != null,
+      );
+    } finally {
+      notifyListeners();
+    }
   }
 
   CancionModel importarArchivoAudio({
@@ -146,27 +148,29 @@ class MusicPlayerController extends ChangeNotifier {
     String? generoOverride,
     int? tamanoBytes,
   }) {
-    final importada = _repository.importarArchivoAudio(
-      rutaArchivo: rutaArchivo,
-      tituloOverride: tituloOverride,
-      artistaOverride: artistaOverride,
-      duracionSegundosOverride: duracionSegundosOverride,
-      generoOverride: generoOverride,
-      tamanoBytes: tamanoBytes,
-    );
-    notifyListeners();
-    return importada;
+    try {
+      return _repository.importarArchivoAudio(
+        rutaArchivo: rutaArchivo,
+        tituloOverride: tituloOverride,
+        artistaOverride: artistaOverride,
+        duracionSegundosOverride: duracionSegundosOverride,
+        generoOverride: generoOverride,
+        tamanoBytes: tamanoBytes,
+      );
+    } finally {
+      notifyListeners();
+    }
   }
 
   bool eliminarCancionDeBiblioteca(int id) {
-    final ok = _repository.eliminarCancionDeBibliotecaPorId(id);
-    if (ok) {
+    try {
+      return _repository.eliminarCancionDeBibliotecaPorId(id);
+    } finally {
       if (!generosDisponibles.contains(_selectedGenreFilter)) {
         _selectedGenreFilter = 'Todos';
       }
       notifyListeners();
     }
-    return ok;
   }
 
   void toggleFavorito(int cancionId) {
@@ -183,12 +187,14 @@ class MusicPlayerController extends ChangeNotifier {
     String contenidoCSV, {
     bool reemplazarExistente = false,
   }) {
-    final cargadas = _repository.importarBibliotecaDesdeCSV(
-      contenidoCSV,
-      reemplazarExistente: reemplazarExistente,
-    );
-    notifyListeners();
-    return cargadas;
+    try {
+      return _repository.importarBibliotecaDesdeCSV(
+        contenidoCSV,
+        reemplazarExistente: reemplazarExistente,
+      );
+    } finally {
+      notifyListeners();
+    }
   }
 
   // --- Playlists (ListaDobleCircular & GestorReproduccion) ---

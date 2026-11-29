@@ -1120,7 +1120,22 @@ BRIDGE_API int bridge_guardar_biblioteca_archivo_csv(const char* ruta_archivo, c
     if (ruta.empty()) {
         return 0;
     }
-    return g_estado.biblioteca.guardarEnCSV(ruta, delimitador) ? 1 : 0;
+
+    char* csv = bridge_exportar_biblioteca_csv(delimitador, 1);
+    if (csv == nullptr) {
+        return 0;
+    }
+
+    std::ofstream archivo(ruta, std::ios::out | std::ios::trunc);
+    if (!archivo.is_open()) {
+        std::free(csv);
+        return 0;
+    }
+    archivo << csv;
+    archivo.close();
+    const bool guardado = archivo.good();
+    std::free(csv);
+    return guardado ? 1 : 0;
 }
 
 BRIDGE_API int bridge_cargar_biblioteca_archivo_csv(const char* ruta_archivo, char delimitador) {

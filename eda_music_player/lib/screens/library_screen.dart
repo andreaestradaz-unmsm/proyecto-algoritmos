@@ -15,10 +15,7 @@ import '../widgets/player/artwork_header.dart';
 /// persistencia en `biblioteca.csv`), rediseñada 100% en estilo **Liquid Glass**
 /// sobre el lienzo atmosférico difuminado.
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({
-    super.key,
-    required this.controller,
-  });
+  const LibraryScreen({super.key, required this.controller});
 
   final MusicPlayerController controller;
 
@@ -78,12 +75,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   vertical: 3.5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.pureWhite
-                                      .withValues(alpha: 0.14),
+                                  color: AppTheme.pureWhite.withValues(
+                                    alpha: 0.14,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: AppTheme.pureWhite
-                                        .withValues(alpha: 0.24),
+                                    color: AppTheme.pureWhite.withValues(
+                                      alpha: 0.24,
+                                    ),
                                     width: 0.8,
                                   ),
                                 ),
@@ -111,8 +110,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 '$totalCanciones canciones · Duración total: ${controller.duracionTotalBibliotecaFormateada}',
                                 style: AppTheme.tabularNumberStyle(
                                   fontSize: 12.5,
-                                  color: AppTheme.pureWhite
-                                      .withValues(alpha: 0.72),
+                                  color: AppTheme.pureWhite.withValues(
+                                    alpha: 0.72,
+                                  ),
                                 ),
                               ),
                             ],
@@ -141,12 +141,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.pureWhite
-                                      .withValues(alpha: 0.22),
+                                  color: AppTheme.pureWhite.withValues(
+                                    alpha: 0.22,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: AppTheme.pureWhite
-                                        .withValues(alpha: 0.42),
+                                    color: AppTheme.pureWhite.withValues(
+                                      alpha: 0.42,
+                                    ),
                                     width: 0.9,
                                   ),
                                 ),
@@ -203,13 +205,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   'Buscar por título, artista, género o ID...',
                               hintStyle: TextStyle(
                                 fontSize: 13.5,
-                                color:
-                                    AppTheme.pureWhite.withValues(alpha: 0.52),
+                                color: AppTheme.pureWhite.withValues(
+                                  alpha: 0.52,
+                                ),
                               ),
                               prefixIcon: Icon(
                                 CupertinoIcons.search,
-                                color:
-                                    AppTheme.pureWhite.withValues(alpha: 0.76),
+                                color: AppTheme.pureWhite.withValues(
+                                  alpha: 0.76,
+                                ),
                                 size: 18,
                               ),
                               suffixIcon: controller.searchQuery.isNotEmpty
@@ -221,8 +225,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                       icon: Icon(
                                         CupertinoIcons.clear_circled_solid,
                                         size: 17,
-                                        color: AppTheme.pureWhite
-                                            .withValues(alpha: 0.70),
+                                        color: AppTheme.pureWhite.withValues(
+                                          alpha: 0.70,
+                                        ),
                                       ),
                                     )
                                   : null,
@@ -351,7 +356,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   size: 50,
                                   borderRadius: 14,
                                   isCurrent: esActual,
-                                  isPlaying: esActual &&
+                                  isPlaying:
+                                      esActual &&
                                       controller.playbackState.isPlaying,
                                 ),
                                 const SizedBox(width: 12),
@@ -377,10 +383,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                               '#${cancion.id}',
                                               style:
                                                   AppTheme.tabularNumberStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppTheme.pureWhite,
-                                              ),
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppTheme.pureWhite,
+                                                  ),
                                             ),
                                           ),
                                           const SizedBox(width: 7),
@@ -405,8 +411,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 13,
-                                          color: AppTheme.pureWhite
-                                              .withValues(alpha: 0.72),
+                                          color: AppTheme.pureWhite.withValues(
+                                            alpha: 0.72,
+                                          ),
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -462,10 +469,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   iconSize: 16,
                                   onPressed: () =>
                                       showAddToPlaylistPositionSheet(
-                                    context,
-                                    controller: controller,
-                                    cancion: cancion,
-                                  ),
+                                        context,
+                                        controller: controller,
+                                        cancion: cancion,
+                                      ),
                                 ),
                                 const SizedBox(width: 4),
                                 GlassIconButton(
@@ -654,13 +661,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         shape: const StadiumBorder(),
                       ),
                       onPressed: () {
-                        widget.controller
-                            .eliminarCancionDeBiblioteca(cancion.id);
+                        try {
+                          widget.controller.eliminarCancionDeBiblioteca(
+                            cancion.id,
+                          );
+                        } catch (error) {
+                          showEdaToast(
+                            context,
+                            title: 'No se pudo guardar biblioteca.csv',
+                            subtitle: error.toString(),
+                            icon: CupertinoIcons.exclamationmark_triangle,
+                            accentColor: AppTheme.dangerRose,
+                          );
+                          return;
+                        }
                         Navigator.of(ctx).pop();
                         showEdaToast(
                           context,
-                          title:
-                              'Nodo #${cancion.id} eliminado de la Biblioteca',
+                          title: 'Canción eliminada y biblioteca guardada',
                           subtitle: cancion.titulo,
                           icon: CupertinoIcons.trash,
                           accentColor: AppTheme.dangerRose,
@@ -687,13 +705,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
       initialCsvContent: controller.exportarBibliotecaCSV(),
       accentColor: controller.activePalette.primaryAccent,
       onImportCsv: (csvText, _) {
-        final count = controller.importarBibliotecaCSV(csvText);
-        showEdaToast(
-          context,
-          title: 'Se cargaron $count canciones desde CSV',
-          subtitle: 'ListaSimple::cargarDesdeCSV ejecutado con éxito.',
-          accentColor: controller.activePalette.primaryAccent,
-        );
+        try {
+          final count = controller.importarBibliotecaCSV(csvText);
+          showEdaToast(
+            context,
+            title: 'Se cargaron $count canciones y se guardó biblioteca.csv',
+            subtitle: 'ListaSimple::cargarDesdeCSV ejecutado con éxito.',
+            accentColor: controller.activePalette.primaryAccent,
+          );
+        } catch (error) {
+          showEdaToast(
+            context,
+            title: 'No se pudo guardar biblioteca.csv',
+            subtitle: error.toString(),
+            icon: CupertinoIcons.exclamationmark_triangle,
+            accentColor: AppTheme.dangerRose,
+          );
+        }
       },
     );
   }
@@ -706,45 +734,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final idController = TextEditingController(
       text: controller.siguienteIdLibre.toString(),
     );
-    final pathController = TextEditingController(
-      text: '/storage/emulated/0/Music/Gustavo Cerati - Puente.flac',
-    );
-    final titleController = TextEditingController(text: 'Puente');
-    final artistController = TextEditingController(text: 'Gustavo Cerati');
-    final durationController = TextEditingController(text: '4:03');
-    final genreController = TextEditingController(text: 'Rock Alternativo');
-
-    const deviceAudioFiles = [
-      (
-        path: '/storage/emulated/0/Music/Gustavo Cerati - Puente.flac',
-        title: 'Puente',
-        artist: 'Gustavo Cerati',
-        duration: '4:03',
-        genre: 'Rock Alternativo',
-      ),
-      (
-        path: '/storage/emulated/0/Music/The Strokes - Reptilia.mp3',
-        title: 'Reptilia',
-        artist: 'The Strokes',
-        duration: '3:41',
-        genre: 'Indie Rock',
-      ),
-      (
-        path: '/storage/emulated/0/Music/Daft Punk - Instant Crush.flac',
-        title: 'Instant Crush',
-        artist: 'Daft Punk',
-        duration: '5:37',
-        genre: 'Synth Pop',
-      ),
-      (
-        path:
-            '/storage/emulated/0/Music/Charly Garcia - Nos Siguen Pegando Abajo.mp3',
-        title: 'Nos Siguen Pegando Abajo',
-        artist: 'Charly García',
-        duration: '3:25',
-        genre: 'Rock Argentino',
-      ),
-    ];
+    final pathController = TextEditingController();
+    final titleController = TextEditingController();
+    final artistController = TextEditingController();
+    final durationController = TextEditingController();
+    final genreController = TextEditingController();
 
     showModalBottomSheet<void>(
       context: context,
@@ -815,68 +809,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (tabImportFile) ...[
-                      Text(
-                        'Archivos detectados en almacenamiento local (toca para extraer metadata):',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.pureWhite.withValues(alpha: 0.72),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 36,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: deviceAudioFiles.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (ctx, i) {
-                            final preset = deviceAudioFiles[i];
-                            final isSelected =
-                                pathController.text == preset.path;
-                            return GestureDetector(
-                              onTap: () {
-                                setModalState(() {
-                                  pathController.text = preset.path;
-                                  titleController.text = preset.title;
-                                  artistController.text = preset.artist;
-                                  durationController.text = preset.duration;
-                                  genreController.text = preset.genre;
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.pureWhite.withValues(
-                                    alpha: isSelected ? 0.26 : 0.10,
-                                  ),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: AppTheme.pureWhite.withValues(
-                                      alpha: isSelected ? 0.52 : 0.18,
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  '${preset.artist} - ${preset.title}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.pureWhite,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       buildLiquidTextField(
                         controller: pathController,
-                        label: 'Ruta del archivo local (rutaArchivo)',
+                        label: 'Ruta absoluta del archivo de audio',
+                        helperText: 'Linux: /home/usuario/Música/cancion.mp3',
                         prefixIcon: CupertinoIcons.folder,
                       ),
                       const SizedBox(height: 10),
@@ -931,50 +867,96 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor:
-                              AppTheme.pureWhite.withValues(alpha: 0.22),
+                          backgroundColor: AppTheme.pureWhite.withValues(
+                            alpha: 0.22,
+                          ),
                           foregroundColor: AppTheme.pureWhite,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: const StadiumBorder(),
                         ),
                         onPressed: () {
-                          final durSeg = _parsearDuracionComoUiCpp(
-                            durationController.text.trim(),
-                          );
-                          if (durSeg == null || durSeg <= 0) {
-                            showEdaToast(
-                              context,
-                              title: 'Duración no válida',
-                              subtitle:
-                                  'Usa segundos (ej. 225) o m:ss (ej. 3:45).',
-                              icon: CupertinoIcons.exclamationmark_triangle,
-                              accentColor: AppTheme.dangerRose,
-                            );
-                            return;
-                          }
-
-                          final titulo = titleController.text.trim();
-                          final artista = artistController.text.trim();
-                          if (titulo.isEmpty || artista.isEmpty) {
-                            showEdaToast(
-                              context,
-                              title: 'Completa Título y Artista',
-                              icon: CupertinoIcons.exclamationmark_triangle,
-                              accentColor: AppTheme.dangerRose,
-                            );
-                            return;
-                          }
-
                           CancionModel creada;
                           if (tabImportFile) {
-                            creada = controller.importarArchivoAudio(
-                              rutaArchivo: pathController.text.trim(),
-                              tituloOverride: titulo,
-                              artistaOverride: artista,
-                              duracionSegundosOverride: durSeg,
-                              generoOverride: genreController.text.trim(),
-                            );
+                            final ruta = pathController.text.trim();
+                            if (ruta.isEmpty) {
+                              showEdaToast(
+                                context,
+                                title: 'Indica la ruta del audio',
+                                subtitle: 'Escribe la ruta absoluta de un archivo local.',
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
+                            final duracionTexto = durationController.text
+                                .trim();
+                            final durSeg = duracionTexto.isEmpty
+                                ? null
+                                : _parsearDuracionComoUiCpp(duracionTexto);
+                            if (duracionTexto.isNotEmpty &&
+                                (durSeg == null || durSeg <= 0)) {
+                              showEdaToast(
+                                context,
+                                title: 'Duración no válida',
+                                subtitle: 'Usa segundos o m:ss, o déjala vacía para detectarla.',
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
+                            try {
+                              creada = controller.importarArchivoAudio(
+                                rutaArchivo: ruta,
+                                tituloOverride:
+                                    titleController.text.trim().isEmpty
+                                    ? null
+                                    : titleController.text.trim(),
+                                artistaOverride:
+                                    artistController.text.trim().isEmpty
+                                    ? null
+                                    : artistController.text.trim(),
+                                duracionSegundosOverride: durSeg,
+                                generoOverride:
+                                    genreController.text.trim().isEmpty
+                                    ? null
+                                    : genreController.text.trim(),
+                              );
+                            } catch (error) {
+                              showEdaToast(
+                                context,
+                                title: 'No se pudo importar o guardar el archivo',
+                                subtitle: error.toString(),
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
                           } else {
+                            final durSeg = _parsearDuracionComoUiCpp(
+                              durationController.text.trim(),
+                            );
+                            final titulo = titleController.text.trim();
+                            final artista = artistController.text.trim();
+                            if (durSeg == null || durSeg <= 0) {
+                              showEdaToast(
+                                context,
+                                title: 'Duración no válida',
+                                subtitle:
+                                    'Usa segundos (ej. 225) o m:ss (ej. 3:45).',
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
+                            if (titulo.isEmpty || artista.isEmpty) {
+                              showEdaToast(
+                                context,
+                                title: 'Completa Título y Artista',
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
                             final id = int.tryParse(idController.text.trim());
                             if (id == null || id <= 0) {
                               showEdaToast(
@@ -996,21 +978,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               );
                               return;
                             }
-                            creada = controller.agregarCancion(
-                              id: id,
-                              titulo: titulo,
-                              artista: artista,
-                              duracionSegundos: durSeg,
-                              genero: genreController.text.trim().isEmpty
-                                  ? 'Sin genero'
-                                  : genreController.text.trim(),
-                            );
+                            try {
+                              creada = controller.agregarCancion(
+                                id: id,
+                                titulo: titulo,
+                                artista: artista,
+                                duracionSegundos: durSeg,
+                                genero: genreController.text.trim().isEmpty
+                                    ? 'Sin genero'
+                                    : genreController.text.trim(),
+                              );
+                            } catch (error) {
+                              showEdaToast(
+                                context,
+                                title: 'No se pudo guardar biblioteca.csv',
+                                subtitle: error.toString(),
+                                icon: CupertinoIcons.exclamationmark_triangle,
+                                accentColor: AppTheme.dangerRose,
+                              );
+                              return;
+                            }
                           }
 
                           Navigator.of(ctx).pop();
                           showEdaToast(
                             context,
-                            title: 'Canción agregada al final de ListaSimple',
+                            title: 'Canción agregada y biblioteca guardada',
                             subtitle:
                                 '[#${creada.id}] ${creada.titulo} - ${creada.artista} (${creada.obtenerDuracionFormateada()})',
                             accentColor: accent,
@@ -1083,8 +1076,7 @@ class _ModeTabPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: AppTheme.pureWhite
-                .withValues(alpha: selected ? 1.0 : 0.68),
+            color: AppTheme.pureWhite.withValues(alpha: selected ? 1.0 : 0.68),
           ),
         ),
       ),

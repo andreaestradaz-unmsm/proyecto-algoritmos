@@ -1,4 +1,4 @@
-# Contrato de Datos y Capa Puente C++ FFI/JSON (`bridge_ffi`)
+d# Contrato de Datos y Capa Puente C++ FFI/JSON (`bridge_ffi`)
 
 **Responsable:** Estudiante 2  
 **Archivos del módulo:**

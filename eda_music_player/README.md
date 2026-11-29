@@ -138,6 +138,17 @@ flutter build windows
 ```
 
 Los archivos generados se guardan dentro de `build/` y no deben subirse a GitHub.
+En Linux, el build tambien compila el puente C++ FFI y lo incluye en
+`build/linux/x64/release/bundle/lib/`. No es necesario ejecutar `make bridge`
+por separado.
+
+Para importar audio local en Linux, abre **Biblioteca > Importar** y pega la
+ruta absoluta a un archivo existente (por ejemplo,
+`/home/usuario/Música/cancion.mp3`). Puedes dejar título, artista y duración
+vacíos para que se intenten extraer del archivo.
+Las canciones agregadas, importadas o eliminadas se guardan automáticamente en
+el `biblioteca.csv` que carga la aplicación al iniciar; también se conservan
+las rutas de los archivos de audio.
 
 ## Comandos utiles
 
@@ -162,6 +173,7 @@ flutter pub get
 |---|---|
 | `flutter: command not found` | Instala Flutter y agrega su carpeta `bin` al `PATH`. Abre una terminal nueva. |
 | No aparecen dispositivos | En Android abre un emulador o activa la depuracion USB. En Web usa `flutter run -d chrome`. |
+| Linux indica que no encuentra `libeda_music_bridge.so` | Vuelve a compilar y ejecutar con `flutter run -d linux`; el build genera e incluye el puente FFI automaticamente. |
 | `flutter pub get` falla | Comprueba la conexion a Internet y ejecuta `flutter clean`, luego vuelve a ejecutar `flutter pub get`. |
 | El emulador no inicia | Ejecuta `flutter doctor -v` y configura las herramientas Android indicadas por Flutter. |
 | El analisis de VS Code no reconoce los paquetes | Ejecuta `flutter pub get` y usa **Dart: Restart Analysis Server** desde la paleta de comandos. |

@@ -823,9 +823,9 @@ void showCsvSheet(
                           } else {
                             showEdaToast(
                               context,
-                              title: 'CSV sincronizado ($suggestedFileName)',
+                              title: 'CSV listo para copiar',
                               subtitle:
-                                  'Formato compatible con ListaSimple::guardarEnCSV',
+                                  'Usa "Copiar CSV" para llevarlo a un archivo.',
                               accentColor: accentColor,
                             );
                           }
@@ -840,7 +840,7 @@ void showCsvSheet(
                         label: Text(
                           isImportMode
                               ? 'Cargar nodos CSV'
-                              : 'Guardar $suggestedFileName',
+                              : 'Cerrar',
                         ),
                       ),
                     ),

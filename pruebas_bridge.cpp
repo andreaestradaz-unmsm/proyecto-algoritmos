@@ -15,7 +15,9 @@
 
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 #include "bridge_ffi.h"
@@ -120,6 +122,24 @@ static void pruebasCicloVidaYBiblioteca() {
     std::string csv7 = tomarYLiberar(bridge_exportar_biblioteca_csv(';', 1));
     VERIFICAR(contiene(csv7, "ruta_archivo;portada\n"), "CSV 7 columnas incluye columnas extendidas");
     VERIFICAR(contiene(csv7, "C:\\Musica\\Soda_Stereo"), "CSV 7 columnas conserva ruta local");
+
+    const std::string rutaPersistencia = "pruebas_biblioteca_persistencia_tmp.csv";
+    VERIFICAR(bridge_guardar_biblioteca_archivo_csv(rutaPersistencia.c_str(), ';') == 1,
+              "guardar biblioteca crea el CSV extendido");
+    std::ifstream archivoPersistido(rutaPersistencia.c_str());
+    std::string csvPersistido(
+        (std::istreambuf_iterator<char>(archivoPersistido)),
+        std::istreambuf_iterator<char>()
+    );
+    VERIFICAR(contiene(csvPersistido, "ruta_archivo;portada\n") &&
+              contiene(csvPersistido, "C:\\Musica\\Soda_Stereo"),
+              "CSV guardado conserva la ruta del audio");
+    VERIFICAR(bridge_init(rutaPersistencia.c_str()) == 1,
+              "biblioteca guardada vuelve a cargarse desde CSV");
+    std::string bibliotecaRecargada = tomarYLiberar(bridge_obtener_biblioteca_json());
+    VERIFICAR(contiene(bibliotecaRecargada, "\"ruta_archivo\":\"C:\\\\Musica\\\\Soda_Stereo"),
+              "recargar CSV mantiene la ruta local en la canción");
+    std::remove(rutaPersistencia.c_str());
 
     int reimportadas = bridge_importar_biblioteca_csv(csv7.c_str(), ';', 1);
     VERIFICAR(reimportadas == 6, "reimportar CSV de 7 columnas recupera las 6 canciones");

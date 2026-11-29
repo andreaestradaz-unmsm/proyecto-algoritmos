@@ -266,17 +266,7 @@ std::string fechaActualIso8601() {
         return "1970-01-01T00:00:00";
     }
     char buf[32];
-    std::snprintf(
-        buf,
-        sizeof(buf),
-        "%04d-%02d-%02dT%02d:%02d:%02d",
-        tmLocal->tm_year + 1900,
-        tmLocal->tm_mon + 1,
-        tmLocal->tm_mday,
-        tmLocal->tm_hour,
-        tmLocal->tm_min,
-        tmLocal->tm_sec
-    );
+    std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", tmLocal);
     return std::string(buf);
 }
 

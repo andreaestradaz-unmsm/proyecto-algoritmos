@@ -6,7 +6,8 @@
 CXX      := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -Wno-unused-parameter -pedantic -g
 
-TARGET   := reproductor
+TARGET         := reproductor
+BENCHMARK_BIN  := benchmark_exec
 
 AUDIO_SRCS := motor_audio.cpp extractor_metadata.cpp
 TADS_SRCS  := cancion.cpp lista_simple.cpp lista_doble_circular.cpp reproduccion.cpp $(AUDIO_SRCS)
@@ -22,6 +23,7 @@ ifeq ($(OS),Windows_NT)
 	TEST_BIN := pruebas.exe
 	TEST_BRIDGE_BIN := pruebas_bridge.exe
 	TEST_E1_BIN := pruebas_estudiante1.exe
+	BENCHMARK_BIN := benchmark.exe
 	RUN_PREFIX := .\\
 else
 	BRIDGE_LIB := libeda_music_bridge.so
@@ -33,7 +35,7 @@ else
 	RUN_PREFIX := ./
 endif
 
-.PHONY: all clean run bridge test test-bridge test-e1 test-all
+.PHONY: all clean run bridge benchmark test test-bridge test-e1 test-all
 
 all: $(TARGET)
 
@@ -48,6 +50,13 @@ bridge: $(BRIDGE_LIB)
 
 $(BRIDGE_LIB): $(BRIDGE_SRCS) bridge_ffi.h
 	$(CXX) $(BRIDGE_CXXFLAGS) $(BRIDGE_SRCS) -o $(BRIDGE_LIB) $(BRIDGE_LDFLAGS)
+
+# Benchmark comparativo de estructuras
+benchmark: $(BENCHMARK_BIN)
+	$(RUN_PREFIX)$(BENCHMARK_BIN)
+
+$(BENCHMARK_BIN): benchmark.cpp $(TADS_SRCS)
+	$(CXX) $(CXXFLAGS) -O2 benchmark.cpp $(TADS_SRCS) -o $(BENCHMARK_BIN)
 
 # Suite de pruebas de los TADs del equipo
 test: $(TEST_BIN)
@@ -89,7 +98,7 @@ run: $(TARGET)
 
 clean:
 ifeq ($(OS),Windows_NT)
-	-del /Q $(OBJS) bridge_ffi.o $(TARGET).exe $(BRIDGE_LIB) $(TEST_BIN) $(TEST_BRIDGE_BIN) $(TEST_E1_BIN) 2>nul
+	-del /Q $(OBJS) bridge_ffi.o $(TARGET).exe $(BRIDGE_LIB) $(TEST_BIN) $(TEST_BRIDGE_BIN) $(TEST_E1_BIN) $(BENCHMARK_BIN) 2>nul
 else
-	rm -f $(OBJS) bridge_ffi.o $(TARGET) $(BRIDGE_LIB) $(TEST_BIN) $(TEST_BRIDGE_BIN) $(TEST_E1_BIN)
+	rm -f $(OBJS) bridge_ffi.o $(TARGET) $(BRIDGE_LIB) $(TEST_BIN) $(TEST_BRIDGE_BIN) $(TEST_E1_BIN) $(BENCHMARK_BIN)
 endif

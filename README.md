@@ -69,7 +69,7 @@ Compila y ejecuta el programa de una vez. Si falta `g++`, te avisa cómo instala
 
 **Opción B — Con `g++` directamente (Windows, Linux o macOS):**
 ```bash
-g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter main.cpp cancion.cpp lista_simple.cpp lista_doble_circular.cpp reproduccion.cpp ui.cpp -o reproductor
+g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter main.cpp cancion.cpp lista_simple.cpp lista_doble_circular.cpp reproduccion.cpp ui.cpp motor_audio.cpp extractor_metadata.cpp -o reproductor
 ```
 Y luego para ejecutarlo:
 ```bash
@@ -86,6 +86,16 @@ mingw32-make clean    # Windows: borra los archivos compilados
 make                  # Linux / macOS / MSYS2 (mismo uso: make run, make clean)
 ```
 
+**Pruebas y módulos finales:**
+```bash
+make test             # 121 pruebas de los TADs y la integración principal
+make test-bridge      # 86 pruebas del puente FFI/JSON
+make test-e1          # 69 pruebas de audio, metadatos y Cancion extendida
+make test-all         # Ejecuta las tres suites anteriores
+make bridge           # Compila libeda_music_bridge.so (Linux/macOS)
+make benchmark        # Ejecuta el benchmark y genera resultados_benchmark.csv
+```
+
 **Resultado esperado:** en la consola debe aparecer la tabla **"BIBLIOTECA GENERAL DE CANCIONES"** con 5 canciones y su duración total.
 
 ### Problemas comunes
@@ -94,84 +104,47 @@ make                  # Linux / macOS / MSYS2 (mismo uso: make run, make clean)
 | :--- | :--- | :--- |
 | `"g++" no se reconoce como un comando` | No está instalado `g++` o no reiniciaste la terminal | Instálalo (ver arriba) y abre una terminal nueva |
 | `"make" no se reconoce como un comando` | En Windows el comando se llama distinto | Usa `mingw32-make`, o usa `compilar.bat` |
-| `undefined reference to ...` | Falta algún `.cpp` en el comando de compilación | Copia el comando completo de la Opción B (incluye los 6 archivos `.cpp`) |
+| `undefined reference to ...` | Falta algún `.cpp` en el comando de compilación | Copia el comando completo de la Opción B (incluye los 8 archivos `.cpp`) |
 | No aparecen tus canciones guardadas (sale la lista inicial de 5) | Ejecutaste el programa desde otra carpeta y no encontró `biblioteca.csv` | Ejecuta el programa estando dentro de la carpeta del proyecto |
 
 ---
 
-## 1. ¿Qué archivo debe tocar cada integrante del equipo?
+## 1. Estado final del repositorio
 
-En la carpeta del proyecto **ya están creados todos los archivos** para que nadie tenga que crear archivos desde cero ni adivinar nombres de funciones:
+El proyecto ya incluye la implementación completa de los TADs, la integración de consola, el motor de audio, la extracción de metadatos y el puente FFI/JSON:
 
-| Integrante | Archivos que **NO** debes tocar (solo leer) | Archivo donde **SÍ** debes programar | Estado |
-| :--- | :--- | :--- | :--- |
-| **Andrea** | — | `cancion.h`, `cancion.cpp`, `lista_simple.h`, `lista_simple.cpp`, `Makefile` | **100% Terminado** |
-| **Jeick** | `lista_doble_circular.h` *(Solo declara nombres)* | **`lista_doble_circular.cpp`** | Con comentarios guía y `// <--- PON TU CÓDIGO AQUÍ` |
-| **Juan Pablo** | `reproduccion.h` *(Solo declara nombres)* | **`reproduccion.cpp`** | Con comentarios guía y `// <--- PON TU CÓDIGO AQUÍ` |
-| **Jeremy** | `ui.h` *(Solo declara nombres)* | **`ui.cpp`** y activar en **`main.cpp`** | Con comentarios guía y `// <--- PON TU CÓDIGO AQUÍ` |
+| Módulo | Archivos principales | Estado |
+| :--- | :--- | :--- |
+| Canción y biblioteca simple | `cancion.h`, `cancion.cpp`, `lista_simple.h`, `lista_simple.cpp` | Implementado |
+| Playlist circular | `lista_doble_circular.h`, `lista_doble_circular.cpp` | Implementado |
+| Shuffle, movimientos e fusión | `reproduccion.h`, `reproduccion.cpp` | Implementado |
+| Interfaz de consola | `ui.h`, `ui.cpp`, `main.cpp` | Implementado |
+| Audio y metadatos | `motor_audio.h`, `motor_audio.cpp`, `extractor_metadata.h`, `extractor_metadata.cpp`, `miniaudio.h` | Implementado |
+| Puente C++/Dart FFI | `bridge_ffi.h`, `bridge_ffi.cpp`, `CONTRATO_BRIDGE_FFI.md` | Implementado |
+| Aplicación Flutter | `eda_music_player/` | Implementado |
+| Pruebas | `pruebas.cpp`, `pruebas_bridge.cpp`, `pruebas_estudiante1.cpp` | Implementadas |
+| Benchmark | `benchmark.cpp`, `resultados_benchmark.csv` | Implementado |
+
+Los datos persistentes de ejemplo se encuentran en `biblioteca.csv`. No existen marcadores pendientes como `PON TU CÓDIGO AQUÍ` en los archivos finales.
 
 ---
 
-## 2. ¿Cómo trabajan Jeick, Juan Pablo y Jeremy en sus archivos `.cpp`?
+## 2. Arquitectura de compilación
 
-Cada uno solo debe abrir su archivo `.cpp` asignado:
-- **Jeick** abre **`lista_doble_circular.cpp`**
-- **Juan Pablo** abre **`reproduccion.cpp`**
-- **Jeremy** abre **`ui.cpp`**
+- `main.cpp` integra la biblioteca, las playlists, la interfaz y el reproductor.
+- `motor_audio.cpp` usa `miniaudio.h` para reproducir archivos locales.
+- `extractor_metadata.cpp` obtiene duración y metadatos básicos de WAV, MP3 y FLAC.
+- `bridge_ffi.cpp` expone la API C usada por Flutter/Dart mediante `dart:ffi`.
+- `Makefile` contiene targets independientes para la aplicación, biblioteca FFI, pruebas y benchmark.
 
-Dentro de esos tres archivos `.cpp` **no hay código hecho**: cada función tiene únicamente:
-1. **`// QUÉ DEBES HACER:`** explicando paso a paso qué debe programar en esa función.
-2. **`// <--- PON TU CÓDIGO AQUÍ`** indicando el lugar exacto donde debe escribir su código.
-3. Un **`return` temporal** al final (por ejemplo `return false;`, `return nullptr;` o `return 0;`) que solo está puesto para que el proyecto compile sin dar error mientras van avanzando, y que deben cambiar por su retorno real.
-
-### Ejemplo de cómo se ve una función dentro de `lista_doble_circular.cpp` (Jeick):
-```cpp
-bool ListaDobleCircular::eliminarAlInicio() {
-    // QUÉ DEBES HACER:
-    // 1. Si estaVacia() es true, retornar false.
-    // 2. Guardar un puntero temporal al nodo a borrar: NodoDoble* borrar = cabeza;
-    // 3. Si solo hay 1 nodo (cabeza == cola):
-    //    - cabeza = cola = actual = nullptr;
-    // 4. Si hay más de 1 nodo:
-    //    - Si 'actual == cabeza', mover 'actual = cabeza->siguiente'.
-    //    - cabeza = cabeza->siguiente;
-    //    - cabeza->anterior = cola;
-    //    - cola->siguiente = cabeza;
-    // 5. Liberar memoria ('delete borrar;'), disminuir 'tamano--' y retornar true.
-
-    // <--- PON TU CÓDIGO AQUÍ
-
-    return false; // Retorno temporal: devuelve true si eliminó el nodo
-}
+Para limpiar todos los ejecutables y objetos generados:
+```bash
+make clean
 ```
 
 ---
 
-## 3. ¿Cómo se conectan las partes de todos?
-
-1. **Parte de Andrea (`Cancion` y `ListaSimple`):**
-   - Guarda y carga automáticamente las canciones desde `biblioteca.csv`.
-   - Ofrece funciones listas para usar como `cancion.mostrar()`, `cancion.aCSV()`, `Cancion::desdeCSV()`, `biblioteca.agregarAlFinal()`, `biblioteca.buscarPorId()` y `historial.agregarAlInicio()`.
-
-2. **Parte de Jeick (`lista_doble_circular.cpp`):**
-   - Programa los nodos dobles (`siguiente` y `anterior`) de una Playlist circular (`cola->siguiente == cabeza`).
-   - Programa insertar/eliminar al inicio, al final y en una posición, y avanzar/retroceder canción (`siguienteCancion()`, `anteriorCancion()`).
-
-3. **Parte de Juan Pablo (`reproduccion.cpp`):**
-   - Usa los métodos de la lista de Jeick (`obtenerNodoEn`, `eliminarEnPosicion`, `insertarEnPosicion`, `insertarAlFinal`) para programar el **Shuffle de Fisher-Yates**, **mover una canción** de posición y **fusionar dos listas**.
-   - Usa la `ListaSimple` de Andrea para guardar cada canción reproducida en el `historial`.
-
-4. **Parte de Jeremy (`ui.cpp` y `main.cpp`):**
-   - Programa los menús en consola llamando a las funciones de Andrea, Jeick y Juan Pablo.
-   - Cuando todo el equipo termine su `.cpp`, Jeremy abre `main.cpp` y descomenta las dos líneas finales:
-     ```cpp
-     InterfazConsola app;
-     app.iniciar();
-     ```
-
----
-
-## 4. Avisos rojos en el editor (`'crtdbg.h' file not found`)
+## 3. Avisos rojos en el editor (`'crtdbg.h' file not found`)
 
 Si el editor marca en rojo un `#include <string>` o `#include <iostream>` con el mensaje `'crtdbg.h' file not found`, **no es un error del código** (el proyecto compila bien con `g++`). Es el analizador del editor (clangd), que por defecto busca los headers de Visual Studio.
 

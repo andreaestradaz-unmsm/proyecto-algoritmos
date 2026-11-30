@@ -55,6 +55,10 @@ void MotorAudio::liberar() {
         ma_sound_uninit(pSound);
         soundCargado = false;
     }
+    if (pSound != nullptr) {
+        delete pSound;
+        pSound = nullptr;
+    }
     if (engineInicializado && pEngine != nullptr) {
         ma_engine_uninit(pEngine);
         engineInicializado = false;
@@ -73,6 +77,11 @@ bool MotorAudio::play(const Cancion& cancion) {
         ma_sound_uninit(pSound);
         soundCargado = false;
     }
+    if (pSound != nullptr) {
+        delete pSound;
+        pSound = nullptr;
+    }
+    pSound = new ma_sound();
 
     if (!engineInicializado) {
         inicializar();
@@ -88,7 +97,12 @@ bool MotorAudio::play(const Cancion& cancion) {
     if (engineInicializado && !estado.rutaArchivo.empty()) {
         try {
             if (fs::exists(fs::u8path(estado.rutaArchivo))) {
+#ifdef _WIN32
+                std::wstring rutaWide = fs::u8path(estado.rutaArchivo).wstring();
+                ma_result res = ma_sound_init_from_file_w(pEngine, rutaWide.c_str(), 0, NULL, NULL, pSound);
+#else
                 ma_result res = ma_sound_init_from_file(pEngine, estado.rutaArchivo.c_str(), 0, NULL, NULL, pSound);
+#endif
                 if (res == MA_SUCCESS) {
                     soundCargado = true;
                     ma_sound_set_volume(pSound, static_cast<float>(estado.volumen));

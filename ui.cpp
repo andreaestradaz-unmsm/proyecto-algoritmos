@@ -8,21 +8,9 @@
 #include <ctime>
 #include <exception>
 
-/**
- * ============================================================================
- * ARCHIVO DE TRABAJO DE: JEREMY (ui.cpp)
- * Interfaz de consola del reproductor: menus, entrada segura de datos y
- * formato de duraciones.
- *
- * Nota: los textos que se imprimen no llevan tildes ni caracteres especiales
- * a proposito, para que se vean bien en cualquier consola de Windows.
- * Las posiciones que ve el usuario empiezan en 1; internamente las listas
- * de Jeick usan posiciones desde 0, por eso se resta 1 al llamarlas.
- * ============================================================================
- */
 
 // ============================================================================
-// FUNCIONES AUXILIARES (solo visibles dentro de este archivo)
+// FUNCIONES AUXILIARES
 // ============================================================================
 namespace {
 

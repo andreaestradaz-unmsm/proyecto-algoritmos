@@ -75,6 +75,13 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
+# Si existe eda_music_bridge.dll compilada en la raiz del repositorio, se copia
+# junto al ejecutable de Windows para que dart:ffi la cargue automaticamente.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../eda_music_bridge.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime
+  OPTIONAL)
+
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 

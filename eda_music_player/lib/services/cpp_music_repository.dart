@@ -51,16 +51,12 @@ class CppMusicRepository implements MusicRepository {
       rutaBibliotecaCsv,
       rutaCsvInicial,
     );
-    debugPrint('PASO 1b: DLL abierta');
     _fnInit = _lib.lookupFunction<Int32 Function(_P), int Function(_P)>(
       'bridge_init',
     );
     final arena = _Arena();
     try {
-      debugPrint('PASO 1c: llamando bridge_init...');
       final resultado = _fnInit(arena.str(rutaCsvInicial));
-      debugPrint('PASO 1d: bridge_init terminó (resultado=$resultado)');
-      debugPrint('La biblioteca se guardará en: $_rutaBibliotecaCsv');
       if (resultado == 0) {
         debugPrint('No se pudo cargar el CSV inicial; el puente sigue activo.');
       }

@@ -4,10 +4,16 @@ import 'package:eda_music_player/services/cpp_music_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final bridgeFile = File('../libeda_music_bridge.so').absolute;
+  final bridgeName = Platform.isWindows
+      ? 'eda_music_bridge.dll'
+      : (Platform.isMacOS
+            ? 'libeda_music_bridge.dylib'
+            : 'libeda_music_bridge.so');
+  final bridgeFile = File('../$bridgeName').absolute;
   test(
     'CppMusicRepository guarda altas en el CSV indicado con la ruta local',
-    skip: !Platform.isLinux || !bridgeFile.existsSync(),
+    skip: !(Platform.isLinux || Platform.isWindows || Platform.isMacOS) ||
+        !bridgeFile.existsSync(),
     () {
       final temporaryDirectory = Directory.systemTemp.createTempSync(
         'eda_music_persistence_',

@@ -427,16 +427,72 @@ void pruebasMotorAudio() {
     VERIFICAR(est.duracionTotalSegundos == 300, "EstadoReproduccionActual::duracionTotalSegundos correcto");
     VERIFICAR(est.modoRepeticion == ModoRepeticion::REPETIR_TODAS, "EstadoReproduccionActual::modoRepeticion correcto");
 
-    // 8. Reproduccion real con archivo WAV de prueba
+    // 8. Reproduccion real con archivo WAV de prueba y transicion limpia entre pistas
     std::string testWav = "motor_audio_prueba.wav";
+    std::string testWav2 = "motor_audio_prueba_2.wav";
     crearArchivoWavPrueba(testWav, 2);
+    crearArchivoWavPrueba(testWav2, 3);
     Cancion cReal(2, "Onda Seno", "Sintetizador", 2, "Test", testWav);
+    Cancion cReal2(3, "Onda Seno 2", "Sintetizador", 3, "Test", testWav2);
     VERIFICAR(motor.play(cReal), "play con archivo WAV real en miniaudio");
     VERIFICAR(motor.isPlaying(), "motor reproduciendo audio real");
+    VERIFICAR(motor.play(cReal2), "cambio directo a segundo archivo WAV real sin solapamiento");
+    VERIFICAR(motor.getEstadoActual().idCancionActiva == 3, "estado actualizado al segundo WAV");
+
+    // Transicion de audio real a pista simulada (sin archivo fisico)
+    VERIFICAR(motor.play(c), "cambio de audio real a pista simulada libera sonido previo");
+    motor.seekTo(120);
+    VERIFICAR(motor.getPosicionActualSegundos() == 120,
+              "tras volver a pista simulada, seekTo(120) no queda bloqueado por WAV anterior");
     motor.stop();
-    fs::remove(testWav);
 
     motor.liberar();
+    fs::remove(testWav);
+    fs::remove(testWav2);
+
+    // 9. Regresion UTF-16 y Latin-1 con tildes/enie en ID3v2
+    {
+        std::string mp3Acentos = "prueba_acentos_e1.mp3";
+        std::ofstream f(mp3Acentos, std::ios::binary);
+        // Frame TIT2 en UTF-16LE con BOM: "Música" (M, u-acento U+00FA, s, i, c, a)
+        std::vector<uint8_t> titPayload = {
+            0x01, 0xFF, 0xFE,
+            'M', 0x00, 0xFA, 0x00, 's', 0x00, 'i', 0x00, 'c', 0x00, 'a', 0x00
+        };
+        // Frame TPE1 en ISO-8859-1 (encoding=0): "Peña" (P, e, 0xF1, a)
+        std::vector<uint8_t> artPayload = {
+            0x00, 'P', 'e', 0xF1, 'a'
+        };
+        uint32_t totalTag = static_cast<uint32_t>((10 + titPayload.size()) + (10 + artPayload.size()));
+        uint8_t hdr[10] = {
+            'I', 'D', '3', 3, 0, 0,
+            static_cast<uint8_t>((totalTag >> 21) & 0x7F),
+            static_cast<uint8_t>((totalTag >> 14) & 0x7F),
+            static_cast<uint8_t>((totalTag >> 7) & 0x7F),
+            static_cast<uint8_t>(totalTag & 0x7F)
+        };
+        f.write(reinterpret_cast<const char*>(hdr), 10);
+        auto escribirFrame = [&](const char id[4], const std::vector<uint8_t>& p) {
+            uint32_t sz = static_cast<uint32_t>(p.size());
+            uint8_t fh[10] = {
+                static_cast<uint8_t>(id[0]), static_cast<uint8_t>(id[1]),
+                static_cast<uint8_t>(id[2]), static_cast<uint8_t>(id[3]),
+                static_cast<uint8_t>((sz >> 24) & 0xFF), static_cast<uint8_t>((sz >> 16) & 0xFF),
+                static_cast<uint8_t>((sz >> 8) & 0xFF), static_cast<uint8_t>(sz & 0xFF),
+                0, 0
+            };
+            f.write(reinterpret_cast<const char*>(fh), 10);
+            f.write(reinterpret_cast<const char*>(p.data()), p.size());
+        };
+        escribirFrame("TIT2", titPayload);
+        escribirFrame("TPE1", artPayload);
+        f.close();
+
+        MetadatosAudio mAcentos = ExtractorMetadata::extraer(mp3Acentos, "cache_portadas_e1_test");
+        VERIFICAR(mAcentos.titulo == "M\xC3\xBAsica", "ID3v2 UTF-16 preserva tildes en UTF-8 (Musica)");
+        VERIFICAR(mAcentos.artista == "Pe\xC3\xB1""a", "ID3v2 ISO-8859-1 convierte enie a UTF-8 valido (Pena)");
+        fs::remove(mp3Acentos);
+    }
 }
 
 int main() {

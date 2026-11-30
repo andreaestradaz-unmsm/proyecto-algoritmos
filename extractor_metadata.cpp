@@ -50,10 +50,38 @@ namespace {
                (p[3] & 0x7F);
     }
 
-    // Decodifica cadenas de texto de frames ID3v2 (ISO-8859-1, UTF-8, UTF-16)
+    // Codifica un punto de codigo Unicode a UTF-8 valido (preserva tildes, n, etc.)
+    void agregarCodepointUtf8(std::string& out, uint32_t cp) {
+        if (cp < 0x80) {
+            out += static_cast<char>(cp);
+        } else if (cp < 0x800) {
+            out += static_cast<char>(0xC0 | ((cp >> 6) & 0x1F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else if (cp < 0x10000) {
+            out += static_cast<char>(0xE0 | ((cp >> 12) & 0x0F));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else if (cp <= 0x10FFFF) {
+            out += static_cast<char>(0xF0 | ((cp >> 18) & 0x07));
+            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+    }
+
+    // Decodifica cadenas de texto de frames ID3v2 (ISO-8859-1, UTF-8, UTF-16) a UTF-8
     std::string decodificarTextoID3(uint8_t encoding, const uint8_t* data, size_t length) {
         if (length == 0 || data == nullptr) return "";
-        if (encoding == 0 || encoding == 3) {
+        if (encoding == 0) {
+            // ISO-8859-1 (Latin-1): convertir a UTF-8 valido para evitar fallos en Dart
+            std::string res;
+            for (size_t i = 0; i < length; ++i) {
+                if (data[i] == '\0') break;
+                agregarCodepointUtf8(res, data[i]);
+            }
+            return trim(res);
+        } else if (encoding == 3) {
+            // UTF-8 nativo
             std::string res;
             for (size_t i = 0; i < length; ++i) {
                 if (data[i] == '\0') break;
@@ -63,7 +91,7 @@ namespace {
         } else if (encoding == 1 || encoding == 2) {
             std::string res;
             size_t start = 0;
-            bool littleEndian = true;
+            bool littleEndian = (encoding == 1); // encoding 2 es UTF-16BE sin BOM
             if (length >= 2) {
                 if (data[0] == 0xFF && data[1] == 0xFE) {
                     littleEndian = true;
@@ -74,14 +102,21 @@ namespace {
                 }
             }
             for (size_t i = start; i + 1 < length; i += 2) {
-                uint16_t ch = littleEndian ? (data[i] | (data[i + 1] << 8))
-                                           : ((data[i] << 8) | data[i + 1]);
+                uint16_t ch = littleEndian ? static_cast<uint16_t>(data[i] | (data[i + 1] << 8))
+                                           : static_cast<uint16_t>((data[i] << 8) | data[i + 1]);
                 if (ch == 0) break;
-                if (ch < 128) {
-                    res += static_cast<char>(ch);
-                } else {
-                    res += '?';
+                if (ch >= 0xD800 && ch <= 0xDBFF && i + 3 < length) {
+                    uint16_t low = littleEndian ? static_cast<uint16_t>(data[i + 2] | (data[i + 3] << 8))
+                                                : static_cast<uint16_t>((data[i + 2] << 8) | data[i + 3]);
+                    if (low >= 0xDC00 && low <= 0xDFFF) {
+                        uint32_t cp = 0x10000 + ((static_cast<uint32_t>(ch - 0xD800) << 10) |
+                                                 static_cast<uint32_t>(low - 0xDC00));
+                        agregarCodepointUtf8(res, cp);
+                        i += 2;
+                        continue;
+                    }
                 }
+                agregarCodepointUtf8(res, ch);
             }
             return trim(res);
         }
@@ -115,11 +150,11 @@ std::string ExtractorMetadata::determinarExtensionMime(const std::string& mime) 
 bool ExtractorMetadata::guardarBytesEnArchivo(const std::string& rutaDestino, const std::vector<uint8_t>& bytes) {
     if (bytes.empty() || rutaDestino.empty()) return false;
     try {
-        fs::path p(rutaDestino);
+        fs::path p = fs::u8path(rutaDestino);
         if (p.has_parent_path()) {
             fs::create_directories(p.parent_path());
         }
-        std::ofstream out(rutaDestino, std::ios::binary);
+        std::ofstream out(p, std::ios::binary);
         if (!out.is_open()) return false;
         out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         out.close();
@@ -184,7 +219,7 @@ int ExtractorMetadata::calcularDuracionConMiniaudio(const std::string& rutaArchi
 bool ExtractorMetadata::extraerID3v2(const std::string& rutaArchivo,
                                      MetadatosAudio& outMeta,
                                      const std::string& carpetaCache) {
-    std::ifstream file(rutaArchivo, std::ios::binary);
+    std::ifstream file(fs::u8path(rutaArchivo), std::ios::binary);
     if (!file.is_open()) return false;
 
     uint8_t header[10];
@@ -288,7 +323,7 @@ bool ExtractorMetadata::extraerID3v2(const std::string& rutaArchivo,
 bool ExtractorMetadata::extraerFLAC(const std::string& rutaArchivo,
                                     MetadatosAudio& outMeta,
                                     const std::string& carpetaCache) {
-    std::ifstream file(rutaArchivo, std::ios::binary);
+    std::ifstream file(fs::u8path(rutaArchivo), std::ios::binary);
     if (!file.is_open()) return false;
 
     char magic[4];
@@ -390,7 +425,7 @@ bool ExtractorMetadata::extraerFLAC(const std::string& rutaArchivo,
 
 // Extrae duracion de cabecera RIFF en archivos WAV
 bool ExtractorMetadata::extraerWAV(const std::string& rutaArchivo, MetadatosAudio& outMeta) {
-    std::ifstream file(rutaArchivo, std::ios::binary);
+    std::ifstream file(fs::u8path(rutaArchivo), std::ios::binary);
     if (!file.is_open()) return false;
 
     char header[12];
@@ -432,12 +467,13 @@ MetadatosAudio ExtractorMetadata::extraer(const std::string& rutaArchivo, const 
     if (rutaArchivo.empty()) return meta;
 
     try {
-        if (fs::exists(rutaArchivo)) {
-            meta.tamanoBytes = static_cast<int>(fs::file_size(rutaArchivo));
+        fs::path pArchivo = fs::u8path(rutaArchivo);
+        if (fs::exists(pArchivo)) {
+            meta.tamanoBytes = static_cast<int>(fs::file_size(pArchivo));
         }
     } catch (...) {}
 
-    std::string ext = aMinusculas(fs::path(rutaArchivo).extension().string());
+    std::string ext = aMinusculas(fs::u8path(rutaArchivo).extension().string());
 
     bool extraido = false;
     if (ext == ".mp3") {

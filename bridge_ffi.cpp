@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -750,6 +751,72 @@ void registrarCancionEnHistorialInterno(const Cancion& cancion, const std::strin
     agregarMetaHistorialAlInicio(origenNombre);
 }
 
+int buscarIndiceCancionEnPlaylist(const ListaDobleCircular* pl, int cancionId) {
+    if (pl == nullptr || pl->estaVacia()) {
+        return -1;
+    }
+    NodoDoble* nodo = pl->getCabeza();
+    for (int i = 0; i < pl->getTamano() && nodo != nullptr; ++i) {
+        if (nodo->dato.getId() == cancionId) {
+            return i;
+        }
+        nodo = nodo->siguiente;
+    }
+    return -1;
+}
+
+void reproducirCancionEnMotor(const Cancion& cancion, ModoRepeticion modo) {
+    g_motorAudio.setModoRepeticion(modo);
+    g_motorAudio.setVolume(g_estado.volumen);
+    Cancion cAudio = cancion;
+    NodoMetaCancion* mAudio = buscarMetaCancion(cancion.getId());
+    if (mAudio != nullptr && !mAudio->rutaArchivo.empty()) {
+        cAudio.setRutaArchivo(mAudio->rutaArchivo);
+    }
+    g_motorAudio.play(cAudio);
+}
+
+void limpiarCancionActualEnReproductor() {
+    g_motorAudio.stop();
+    g_estado.tieneCancionActual = false;
+    g_estado.cancionActual = Cancion();
+    g_estado.isPlaying = false;
+    g_estado.posicionActualSegundos = 0;
+    g_estado.duracionTotalSegundos = 0;
+    g_estado.tieneMensajeEstado = false;
+    g_estado.mensajeEstado = "";
+}
+
+void manejarEliminacionDeNodoEnPlaylist(
+    int idxPlaylist,
+    bool eraNodoActual,
+    bool reproduciaDeEstaPlaylist,
+    bool estabaSonando
+) {
+    if (idxPlaylist != g_estado.indicePlaylistActiva) {
+        return;
+    }
+    ListaDobleCircular* pl = g_estado.playlists[idxPlaylist];
+    if (pl == nullptr) {
+        return;
+    }
+
+    if (eraNodoActual && reproduciaDeEstaPlaylist) {
+        sincronizarPlaybackConPlaylistActiva();
+        if (g_estado.tieneCancionActual) {
+            if (estabaSonando) {
+                reproducirCancionEnMotor(g_estado.cancionActual, pl->getModoRepeticion());
+                g_estado.isPlaying = true;
+            } else {
+                g_motorAudio.stop();
+                g_estado.isPlaying = false;
+            }
+        }
+    } else if (!g_estado.tieneCancionActual) {
+        sincronizarPlaybackConPlaylistActiva();
+    }
+}
+
 } // namespace
 
 
@@ -1011,7 +1078,30 @@ BRIDGE_API char* bridge_importar_archivo_audio_json(
 
 BRIDGE_API int bridge_eliminar_cancion_biblioteca(int id) {
     inicializarPuenteSiHaceFalta();
-    return g_estado.biblioteca.eliminarPorId(id) ? 1 : 0;
+    if (!g_estado.biblioteca.eliminarPorId(id)) {
+        return 0;
+    }
+
+    // Si la cancion eliminada es la que estaba sonando directamente desde la
+    // biblioteca (o no pertenece al cursor de una playlist activa), limpiar el
+    // reproductor y detener el audio para que el titulo no quede colgado.
+    if (g_estado.tieneCancionActual && g_estado.cancionActual.getId() == id) {
+        bool suenaDesdePlaylistConCopia = false;
+        if (g_estado.nombreContexto != "Biblioteca General (ListaSimple)" &&
+            g_estado.indicePlaylistActiva >= 0 &&
+            g_estado.indicePlaylistActiva < g_estado.cantidadPlaylists) {
+            ListaDobleCircular* activa = g_estado.playlists[g_estado.indicePlaylistActiva];
+            if (activa != nullptr &&
+                activa->getNombre() == g_estado.nombreContexto &&
+                buscarIndiceCancionEnPlaylist(activa, id) != -1) {
+                suenaDesdePlaylistConCopia = true;
+            }
+        }
+        if (!suenaDesdePlaylistConCopia) {
+            limpiarCancionActualEnReproductor();
+        }
+    }
+    return 1;
 }
 
 BRIDGE_API char* bridge_toggle_favorito_cancion_json(int id) {
@@ -1151,10 +1241,51 @@ BRIDGE_API unsigned char* bridge_obtener_portada_bytes(int cancion_id, int* out_
     if (out_tamano != nullptr) {
         *out_tamano = 0;
     }
-    (void)cancion_id;
 
-    // Recupera la caratula embebida y reserva un buffer con malloc para gestion de memoria en Dart FFI
+    // 1. Intento rapido desde la cache en memoria
     const std::vector<uint8_t>* bytes = ExtractorMetadata::obtenerPortadaBytes(cancion_id);
+
+    // 2. Si la app reinicio y cargo desde CSV, intentar rehidratar desde archivo de portada o audio
+    if (bytes == nullptr || bytes->empty()) {
+        Cancion encontrada;
+        if (existeCancionEnCualquierLugar(cancion_id, encontrada)) {
+            NodoMetaCancion* meta = buscarMetaCancion(cancion_id);
+            std::string rutaPortada = (meta != nullptr && !meta->portadaUrl.empty())
+                ? meta->portadaUrl
+                : encontrada.getPortada();
+            std::string rutaAudio = (meta != nullptr && !meta->rutaArchivo.empty())
+                ? meta->rutaArchivo
+                : encontrada.getRutaArchivo();
+
+            if (!rutaPortada.empty()) {
+                try {
+                    std::filesystem::path pPortada = std::filesystem::u8path(rutaPortada);
+                    if (std::filesystem::exists(pPortada)) {
+                        std::ifstream fPortada(pPortada, std::ios::binary);
+                        if (fPortada.is_open()) {
+                            std::vector<uint8_t> leidos(
+                                (std::istreambuf_iterator<char>(fPortada)),
+                                std::istreambuf_iterator<char>()
+                            );
+                            if (!leidos.empty()) {
+                                ExtractorMetadata::registrarPortadaBytes(cancion_id, leidos);
+                                bytes = ExtractorMetadata::obtenerPortadaBytes(cancion_id);
+                            }
+                        }
+                    }
+                } catch (...) {}
+            }
+
+            if ((bytes == nullptr || bytes->empty()) && !rutaAudio.empty()) {
+                MetadatosAudio metaAudio = ExtractorMetadata::extraer(rutaAudio);
+                if (!metaAudio.bytesPortada.empty()) {
+                    ExtractorMetadata::registrarPortadaBytes(cancion_id, metaAudio.bytesPortada);
+                    bytes = ExtractorMetadata::obtenerPortadaBytes(cancion_id);
+                }
+            }
+        }
+    }
+
     if (bytes != nullptr && !bytes->empty()) {
         unsigned char* buffer = static_cast<unsigned char*>(std::malloc(bytes->size()));
         if (buffer != nullptr) {
@@ -1293,6 +1424,8 @@ BRIDGE_API int bridge_eliminar_playlist(const char* playlist_id) {
         g_estado.indicePlaylistActiva = -1;
         limpiarEstadoReproduccionPorVacio();
     } else if (eraActiva) {
+        g_motorAudio.stop();
+        g_estado.isPlaying = false;
         g_estado.indicePlaylistActiva = 0;
         sincronizarPlaybackConPlaylistActiva();
     } else if (g_estado.indicePlaylistActiva > idx) {
@@ -1306,6 +1439,10 @@ BRIDGE_API int bridge_seleccionar_playlist_activa(const char* playlist_id) {
     int idx = buscarIndicePlaylistPorId(aStringSeguro(playlist_id));
     if (idx == -1) {
         return 0;
+    }
+    if (idx != g_estado.indicePlaylistActiva) {
+        g_motorAudio.stop();
+        g_estado.isPlaying = false;
     }
     g_estado.indicePlaylistActiva = idx;
     sincronizarPlaybackConPlaylistActiva();
@@ -1479,13 +1616,17 @@ BRIDGE_API char* bridge_playlist_eliminar_inicio_json(const char* playlist_id) {
     if (idx == -1 || g_estado.playlists[idx]->estaVacia()) {
         return aHeapCString("null");
     }
-    Cancion eliminada = g_estado.playlists[idx]->getCabeza()->dato;
-    if (!g_estado.playlists[idx]->eliminarAlInicio()) {
+    ListaDobleCircular* pl = g_estado.playlists[idx];
+    NodoDoble* nodoBorrar = pl->getCabeza();
+    bool eraNodoActual = (pl->obtenerCancionActual() == &(nodoBorrar->dato));
+    bool reproduciaDeEstaPlaylist =
+        g_estado.tieneCancionActual && (g_estado.nombreContexto == pl->getNombre());
+    bool estabaSonando = g_estado.isPlaying;
+    Cancion eliminada = nodoBorrar->dato;
+    if (!pl->eliminarAlInicio()) {
         return aHeapCString("null");
     }
-    if (idx == g_estado.indicePlaylistActiva) {
-        sincronizarPlaybackConPlaylistActiva();
-    }
+    manejarEliminacionDeNodoEnPlaylist(idx, eraNodoActual, reproduciaDeEstaPlaylist, estabaSonando);
     return aHeapCString(serializarCancionJson(eliminada));
 }
 
@@ -1495,13 +1636,17 @@ BRIDGE_API char* bridge_playlist_eliminar_final_json(const char* playlist_id) {
     if (idx == -1 || g_estado.playlists[idx]->estaVacia()) {
         return aHeapCString("null");
     }
-    Cancion eliminada = g_estado.playlists[idx]->getCola()->dato;
-    if (!g_estado.playlists[idx]->eliminarAlFinal()) {
+    ListaDobleCircular* pl = g_estado.playlists[idx];
+    NodoDoble* nodoBorrar = pl->getCola();
+    bool eraNodoActual = (pl->obtenerCancionActual() == &(nodoBorrar->dato));
+    bool reproduciaDeEstaPlaylist =
+        g_estado.tieneCancionActual && (g_estado.nombreContexto == pl->getNombre());
+    bool estabaSonando = g_estado.isPlaying;
+    Cancion eliminada = nodoBorrar->dato;
+    if (!pl->eliminarAlFinal()) {
         return aHeapCString("null");
     }
-    if (idx == g_estado.indicePlaylistActiva) {
-        sincronizarPlaybackConPlaylistActiva();
-    }
+    manejarEliminacionDeNodoEnPlaylist(idx, eraNodoActual, reproduciaDeEstaPlaylist, estabaSonando);
     return aHeapCString(serializarCancionJson(eliminada));
 }
 
@@ -1514,17 +1659,20 @@ BRIDGE_API char* bridge_playlist_eliminar_posicion_json(
     if (idx == -1) {
         return aHeapCString("null");
     }
-    NodoDoble* nodo = g_estado.playlists[idx]->obtenerNodoEn(posicion_cero_based);
+    ListaDobleCircular* pl = g_estado.playlists[idx];
+    NodoDoble* nodo = pl->obtenerNodoEn(posicion_cero_based);
     if (nodo == nullptr) {
         return aHeapCString("null");
     }
+    bool eraNodoActual = (pl->obtenerCancionActual() == &(nodo->dato));
+    bool reproduciaDeEstaPlaylist =
+        g_estado.tieneCancionActual && (g_estado.nombreContexto == pl->getNombre());
+    bool estabaSonando = g_estado.isPlaying;
     Cancion eliminada = nodo->dato;
-    if (!g_estado.playlists[idx]->eliminarEnPosicion(posicion_cero_based)) {
+    if (!pl->eliminarEnPosicion(posicion_cero_based)) {
         return aHeapCString("null");
     }
-    if (idx == g_estado.indicePlaylistActiva) {
-        sincronizarPlaybackConPlaylistActiva();
-    }
+    manejarEliminacionDeNodoEnPlaylist(idx, eraNodoActual, reproduciaDeEstaPlaylist, estabaSonando);
     return aHeapCString(serializarCancionJson(eliminada));
 }
 
@@ -1543,15 +1691,27 @@ BRIDGE_API int bridge_mover_cancion_playlist(
     if (idx == -1) {
         return 0;
     }
+    ListaDobleCircular* pl = g_estado.playlists[idx];
+    bool mantenerCancion =
+        (idx == g_estado.indicePlaylistActiva &&
+         g_estado.tieneCancionActual &&
+         g_estado.nombreContexto == pl->getNombre());
+    int idSonando = mantenerCancion ? g_estado.cancionActual.getId() : -1;
+
     bool ok = GestorReproduccion::moverCancion(
-        *g_estado.playlists[idx],
+        *pl,
         pos_origen_cero_based,
         pos_destino_cero_based
     );
     if (!ok) {
         return 0;
     }
-    if (idx == g_estado.indicePlaylistActiva) {
+    if (mantenerCancion) {
+        int nuevaPos = buscarIndiceCancionEnPlaylist(pl, idSonando);
+        if (nuevaPos >= 0) {
+            posicionarCursorEnIndice(pl, nuevaPos);
+        }
+    } else if (idx == g_estado.indicePlaylistActiva && !g_estado.tieneCancionActual) {
         sincronizarPlaybackConPlaylistActiva();
     }
     return 1;
@@ -1567,6 +1727,12 @@ BRIDGE_API int bridge_aplicar_shuffle_fisher_yates(
     if (idx == -1 || g_estado.playlists[idx]->getTamano() <= 1) {
         return 0;
     }
+    ListaDobleCircular* pl = g_estado.playlists[idx];
+    bool mantenerCancion =
+        (idx == g_estado.indicePlaylistActiva &&
+         g_estado.tieneCancionActual &&
+         g_estado.nombreContexto == pl->getNombre());
+    int idSonando = mantenerCancion ? g_estado.cancionActual.getId() : -1;
 
     unsigned int seedUsada = semilla;
     if (usar_semilla == 0) {
@@ -1574,11 +1740,18 @@ BRIDGE_API int bridge_aplicar_shuffle_fisher_yates(
         seedUsada = static_cast<unsigned int>(std::time(nullptr)) + (contadorSemilla++);
     }
 
-    GestorReproduccion::aplicarShuffleFisherYates(*g_estado.playlists[idx], seedUsada);
+    GestorReproduccion::aplicarShuffleFisherYates(*pl, seedUsada);
     g_estado.tieneUltimoShuffleSemilla = true;
     g_estado.ultimoShuffleSemilla = seedUsada;
 
-    if (idx == g_estado.indicePlaylistActiva) {
+    if (mantenerCancion) {
+        // Reubica el cursor circular en la nueva posicion de la misma cancion
+        // que ya estaba sonando: asi no cambian ni el titulo ni el fondo ni el audio.
+        int nuevaPos = buscarIndiceCancionEnPlaylist(pl, idSonando);
+        if (nuevaPos >= 0) {
+            posicionarCursorEnIndice(pl, nuevaPos);
+        }
+    } else if (idx == g_estado.indicePlaylistActiva) {
         sincronizarPlaybackConPlaylistActiva();
     }
     return 1;

@@ -54,9 +54,22 @@ static bool contiene(const std::string& texto, const std::string& sub) {
     return texto.find(sub) != std::string::npos;
 }
 
+static const char* const ARCHIVO_CSV_SEMILLA_TEST = "pruebas_bridge_seed_tmp.csv";
+
+static void crearCsvSemillaDePrueba() {
+    std::ofstream f(ARCHIVO_CSV_SEMILLA_TEST, std::ios::out | std::ios::trunc);
+    f << "id;titulo;artista;duracion_segundos;genero;ruta_archivo;portada\n"
+      << "1;Bohemian Rhapsody;Queen;354;Rock;;\n"
+      << "2;De Musica Ligera;Soda Stereo;212;Rock Latino;;\n"
+      << "3;Billie Jean;Michael Jackson;294;Pop;;\n"
+      << "4;Tren al Sur;Los Prisioneros;336;New Wave;;\n"
+      << "5;Clocks;Coldplay;307;Alternative;;\n";
+    f.close();
+}
+
 // Construye un escenario representativo para pruebas y para `--dump-json`.
 static void prepararEscenarioCompleto() {
-    bridge_init("biblioteca.csv");
+    bridge_init(ARCHIVO_CSV_SEMILLA_TEST);
 
     tomarYLiberar(bridge_importar_archivo_audio_json(
         "C:\\Musica\\Queen - We Will Rock You \"Live\".mp3",
@@ -87,7 +100,7 @@ static void pruebasCicloVidaYBiblioteca() {
     grupo("Ciclo de vida y Biblioteca (ListaSimple + CSV)");
     VERIFICAR(bridge_get_max_playlists() == 20, "MAX_PLAYLISTS == 20");
     VERIFICAR(bridge_init("archivo_que_no_existe_123.csv") == 0, "init con CSV inexistente retorna 0 sin fallar");
-    VERIFICAR(bridge_init("biblioteca.csv") == 1, "init carga biblioteca.csv correctamente");
+    VERIFICAR(bridge_init(ARCHIVO_CSV_SEMILLA_TEST) == 1, "init carga CSV semilla correctamente");
 
     std::string bib = tomarYLiberar(bridge_obtener_biblioteca_json());
     VERIFICAR(contiene(bib, "\"titulo\":\"Bohemian Rhapsody\""), "biblioteca contiene Bohemian Rhapsody");
@@ -131,6 +144,7 @@ static void pruebasCicloVidaYBiblioteca() {
         (std::istreambuf_iterator<char>(archivoPersistido)),
         std::istreambuf_iterator<char>()
     );
+    archivoPersistido.close();
     VERIFICAR(contiene(csvPersistido, "ruta_archivo;portada\n") &&
               contiene(csvPersistido, "C:\\Musica\\Soda_Stereo"),
               "CSV guardado conserva la ruta del audio");
@@ -151,7 +165,7 @@ static void pruebasCicloVidaYBiblioteca() {
 
 static void pruebasPlaylistsYNodosDobles() {
     grupo("Gestion de Playlists y Nodos Dobles (ListaDobleCircular)");
-    bridge_init("biblioteca.csv");
+    bridge_init(ARCHIVO_CSV_SEMILLA_TEST);
 
     std::string pl1 = tomarYLiberar(bridge_crear_playlist_json("Rock Favoritos", 1));
     VERIFICAR(contiene(pl1, "\"id\":\"pl_1\"") && contiene(pl1, "\"es_activa\":true"), "crear playlist asigna pl_1 y la activa");
@@ -195,7 +209,7 @@ static void pruebasPlaylistsYNodosDobles() {
 
 static void pruebasAlgoritmosYReproduccion() {
     grupo("Algoritmos (GestorReproduccion), Motor Circular e Historial");
-    bridge_init("biblioteca.csv");
+    bridge_init(ARCHIVO_CSV_SEMILLA_TEST);
 
     tomarYLiberar(bridge_crear_playlist_json("Principal", 1));
     for (int id = 1; id <= 5; ++id) {
@@ -282,10 +296,40 @@ static void pruebasAlgoritmosYReproduccion() {
     VERIFICAR(tomarYLiberar(bridge_formatear_duracion_total(5103)) == "01:25:03", "5103 s -> 01:25:03");
     VERIFICAR(tomarYLiberar(bridge_formatear_duracion_total(-5)) == "00:00:00", "negativo -> 00:00:00");
 
+    // Regresion: shuffle desde nodo del medio mantiene misma cancion/titulo y posiciona cursor
+    bridge_init(ARCHIVO_CSV_SEMILLA_TEST);
+    tomarYLiberar(bridge_crear_playlist_json("RegresionShuffle", 1));
+    for (int id = 1; id <= 5; ++id) {
+        bridge_playlist_insertar_final_por_id("pl_1", id);
+    }
+    tomarYLiberar(bridge_reproducir_cancion_en_playlist_json("pl_1", 2)); // ID 3 (Billie Jean)
+    VERIFICAR(bridge_aplicar_shuffle_fisher_yates("pl_1", 1, 99) == 1, "shuffle con pista sonando en nodo del medio");
+    std::string estShuffle = tomarYLiberar(bridge_obtener_estado_reproduccion_json());
+    VERIFICAR(contiene(estShuffle, "\"titulo\":\"Billie Jean\"") && contiene(estShuffle, "\"is_playing\":true"),
+              "tras shuffle conserva el titulo y estado de reproduccion de la pista activa");
+
+    // Regresion: eliminar la cancion que estaba sonando limpia el titulo/estado
+    tomarYLiberar(bridge_crear_playlist_json("Unica", 1));
+    bridge_playlist_insertar_final_por_id("pl_2", 1);
+    tomarYLiberar(bridge_reproducir_cancion_en_playlist_json("pl_2", 0));
+    tomarYLiberar(bridge_playlist_eliminar_inicio_json("pl_2"));
+    std::string estTrasBorrarPl = tomarYLiberar(bridge_obtener_estado_reproduccion_json());
+    VERIFICAR(contiene(estTrasBorrarPl, "\"cancion_actual\":null") && contiene(estTrasBorrarPl, "\"is_playing\":false"),
+              "eliminar unica cancion sonando en playlist limpia cancion_actual y detiene audio");
+
+    // Regresion: eliminar de biblioteca una cancion reproducida directamente limpia titulo/estado
+    tomarYLiberar(bridge_reproducir_cancion_directa_json(4, "Tren al Sur", "Los Prisioneros", 336, "New Wave"));
+    VERIFICAR(bridge_eliminar_cancion_biblioteca(4) == 1, "eliminar de biblioteca cancion sonando directamente");
+    std::string estTrasBorrarBib = tomarYLiberar(bridge_obtener_estado_reproduccion_json());
+    VERIFICAR(contiene(estTrasBorrarBib, "\"cancion_actual\":null") && contiene(estTrasBorrarBib, "\"is_playing\":false"),
+              "eliminar de biblioteca cancion que sonaba directo limpia cancion_actual y detiene audio");
+
     bridge_shutdown();
 }
 
 int main(int argc, char* argv[]) {
+    crearCsvSemillaDePrueba();
+
     if (argc >= 2 && std::strcmp(argv[1], "--dump-json") == 0) {
         prepararEscenarioCompleto();
         std::string bib = tomarYLiberar(bridge_obtener_biblioteca_json());
@@ -300,6 +344,7 @@ int main(int argc, char* argv[]) {
                   << "\"historial\":" << his
                   << "}\n";
         bridge_shutdown();
+        std::remove(ARCHIVO_CSV_SEMILLA_TEST);
         return 0;
     }
 
@@ -310,6 +355,7 @@ int main(int argc, char* argv[]) {
     pruebasCicloVidaYBiblioteca();
     pruebasPlaylistsYNodosDobles();
     pruebasAlgoritmosYReproduccion();
+    std::remove(ARCHIVO_CSV_SEMILLA_TEST);
 
     std::cout << "\n========================================================\n"
               << "  Resultado: " << (totalPruebas - pruebasFallidas) << " de " << totalPruebas << " pruebas correctas\n";

@@ -67,6 +67,13 @@ void MotorAudio::liberar() {
 
 // Carga e inicia la pista multimedia (o activa el reloj simulado si el archivo no existe)
 bool MotorAudio::play(const Cancion& cancion) {
+    // Libera cualquier pista previa antes de cargar la nueva (evita solapamiento y fugas)
+    if (soundCargado && pSound != nullptr) {
+        ma_sound_stop(pSound);
+        ma_sound_uninit(pSound);
+        soundCargado = false;
+    }
+
     if (!engineInicializado) {
         inicializar();
     }
@@ -80,7 +87,7 @@ bool MotorAudio::play(const Cancion& cancion) {
     bool audioRealCargado = false;
     if (engineInicializado && !estado.rutaArchivo.empty()) {
         try {
-            if (fs::exists(estado.rutaArchivo)) {
+            if (fs::exists(fs::u8path(estado.rutaArchivo))) {
                 ma_result res = ma_sound_init_from_file(pEngine, estado.rutaArchivo.c_str(), 0, NULL, NULL, pSound);
                 if (res == MA_SUCCESS) {
                     soundCargado = true;
